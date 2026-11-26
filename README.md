@@ -2,7 +2,7 @@
 
 **让你的判断，成为一套有节奏的演示。**
 
-作者：**廷宇** · 版本：**0.1.0** · [MIT 许可](LICENSE)
+作者：**廷宇** · 版本：**0.2.0** · [MIT 许可](LICENSE)
 
 宇苹果是一套面向 AI Agent 的演示稿制作技能。它把内容提炼、叙事、Apple 式克制视觉与可重复执行的制作流程放在一起，用于客户提案、观点演讲和业务介绍。
 
@@ -15,10 +15,10 @@
 - 从材料中提炼每页的主张、证据与前后连接。
 - 在黑场命题、图文、流程、数字、对照与信息整合之间安排节奏。
 - 合并重复前提，让文字、图标和真实素材各自承担信息。
-- 交付可修改的 HTML 源稿、单页 PNG、高清总览和 16:9 PDF。
+- 交付可修改的 HTML 源稿、单页 PNG、高清总览、16:9 PDF 和原生可编辑 PPTX。
 - 检查缺失图片与明显溢出，辅助逐页视觉复核；支持局部更新预览。
 
-v0.1 的已实现路线是 **HTML → PNG / 总览 / PDF**。它没有提供可编辑 PowerPoint 文件生成器，也不把换扩展名当作 PPTX。AI 模型、输入质量、素材和人的反馈仍会影响结果。
+已实现路线是 **HTML → PNG / 总览 / PDF / PPTX**。PPTX 由 `pptxgenjs` 生成真实 OOXML 文件：标题、正文、数据等文本框，以及纯色容器、圆角卡片等简单形状，都是 PowerPoint / WPS 中可直接编辑的原生对象；SVG 插画、CSS 伪元素装饰和复杂效果以高清图片插入，渐变文字以纯色近似。它不是把整页截图换扩展名。AI 模型、输入质量、素材和人的反馈仍会影响结果。
 
 ## 给第一次使用的伙伴
 
@@ -75,11 +75,32 @@ node scripts/deck.mjs check --input examples/nearby-library.html --out out/check
 node scripts/deck.mjs render --input examples/nearby-library.html --out out/preview --tile-width 1920
 node scripts/deck.mjs render --input examples/nearby-library.html --out out/4k --scale 2
 node scripts/deck.mjs pdf --input examples/nearby-library.html --out out/final
+node scripts/deck.mjs pptx --input examples/nearby-library.html --out out/pptx
 ```
 
 单页更新可追加 `--pages 2,5`。工具会检查缓存是否仍对应当前材料，避免把不同版本的页面混在同一张总览里。具体参数、页面约定与 PDF 再渲染方法见 [工具说明](references/tooling.md)。
 
 4K 单页为 3840×2160 像素。PDF 使用 16:9 的 4K 等效画布，保留可行的原生文字和矢量图形；为规避浏览器导出时的渐变边线，渐变文字局部使用高分辨率渲染。照片能呈现的细节取决于原始素材，不通过扩大画布虚构细节。
+
+PPTX 使用标准 16:9 宽屏画布（13.333×7.5 英寸），按 1 逻辑像素 = 0.5 磅换算位置与字号。导出后会生成 `pptx-report.json`，列出文本框、形状、图片数量与降级项；命令与转换细节见 [工具说明](references/tooling.md)。
+
+## 已知限制
+
+**PPTX 导出（v0.2.0 新增）**
+
+- 文本框与纯色容器、圆角卡片等简单形状为原生可编辑对象；**内嵌 SVG 插画、CSS 伪元素装饰（如人形图标、流程箭头）会栅格化为高清图片**，在办公软件中不可二次编辑，SVG 内的文字也随之不可编辑。
+- 盒阴影、渐变背景等 CSS 效果不逐项还原；**渐变文字以强调色纯色近似**，不保留渐变。
+- 仅支持本地或内嵌图片；远程图片会记录为警告。
+- 版式按 1px = 0.5pt 换算，非逐像素还原；个别复杂布局（弹性居中、多列混排）可能有细微偏移，交付前应在 PowerPoint 或 WPS 中打开逐页复核。
+- 已在 WPS Office 12.1 中实际打开验证；**Microsoft PowerPoint 未实测**（OOXML 由 pptxgenjs 生成，属标准结构）。目标机器缺少苹方等字体时，文字会回退并可能改变断行。
+
+**整套制作与交付**
+
+- 字体不随包分发：中文优先苹方，回退微软雅黑 / Noto Sans CJK SC；换设备后断行可能变化，应重新检查布局。
+- PDF 中渐变文字可能出现裁剪边线，需局部高分辨率渲染；最终 PDF 必须重渲染逐页目检，浏览器截图正常不代表打印导出正常。
+- 照片细节取决于原始素材，扩大画布不会产生新细节；自动检查（溢出、缺图、画布偏移）辅助定位，不能替代人工目检。
+- 验证环境：v0.1 于 macOS、v0.2 于 Windows + WPS；未宣称所有 AI 产品、模型与操作系统逐一验证。
+- 交付物不包含可编辑的原生图表对象；数据图表建议在办公软件中用原生图表重建，或以图片形式插入。
 
 ## 这套方法如何使用
 

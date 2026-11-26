@@ -13,6 +13,7 @@
 | Playwright | 1.62.1 | Apache-2.0 |
 | sharp | 0.35.5 | Apache-2.0 |
 | pdf-lib | 1.17.1 | MIT |
+| pptxgenjs | 4.0.1 | MIT |
 
 版本与许可读取自对应 npm 包元数据。完整依赖树以 package-lock.json 为准，各包保留各自许可。Chromium 与系统字体也保留各自许可。
 

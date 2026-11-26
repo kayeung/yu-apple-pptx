@@ -5,8 +5,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {exportPptx} from './pptx.mjs';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const WIDTH = 1920, HEIGHT = 1080;
 const require = createRequire(import.meta.url); // Standard local resolution; NODE_PATH works for managed runtimes.
 const help = `宇苹果 ${VERSION}
@@ -15,6 +16,7 @@ Usage:
   node scripts/deck.mjs check  --input deck.html --out output
   node scripts/deck.mjs render --input deck.html --out output [--pages 1,3] [--scale 2] [--tile-width 960] [--columns 4]
   node scripts/deck.mjs pdf    --input deck.html --out output [--no-gradient-fix]
+  node scripts/deck.mjs pptx   --input deck.html --out output
 
 check   All pages: geometry, text clipping, image loading, browser errors. Writes check-report.json.
         Visible overflow stays a layout warning; clipped text or canvas escapes fail.
@@ -24,6 +26,9 @@ render  PNG pages + overview.png + render-manifest.json. Scale 1 = 1920×1080, s
 pdf     deck.pdf: 16:9, 2880×1620 pt (3840×2160 when rendered at 96 dpi).
         Native text/vector shapes stay native. Text gradients use local 8K-equivalent captures
         to avoid Chromium clipping-edge artifacts. Original image detail is not invented.
+pptx    deck.pptx: 16:9 widescreen (13.333×7.5 in). Text boxes and simple shapes stay native
+        and editable in PowerPoint/WPS. SVG art and complex CSS decorations become high-resolution
+        images; gradient text is approximated with a solid accent color. Writes pptx-report.json.
 
 Install dependencies once: npm install && npx playwright install chromium
 The tool opens only the requested local HTML. It does not upload or publish anything.
@@ -32,7 +37,7 @@ The tool opens only the requested local HTML. It does not upload or publish anyt
 function argsOf(argv) {
   if (!argv.length || argv.includes('--help') || argv.includes('-h')) return {help:true};
   const command = argv[0];
-  if (!['check','render','pdf'].includes(command)) throw new Error(`Unknown command: ${command}`);
+  if (!['check','render','pdf','pptx'].includes(command)) throw new Error(`Unknown command: ${command}`);
   const opts = {command, scale:1, tileWidth:960, columns:4, gradientFix:true};
   const names = {'--input':'input','--out':'out','--pages':'pages','--scale':'scale','--tile-width':'tileWidth','--columns':'columns'};
   for (let i=1; i<argv.length; i++) {
@@ -76,7 +81,7 @@ function loadDependency(name) {
 async function openDeck(opts) {
   const {chromium}=loadDependency('playwright');
   const browser=await chromium.launch({headless:true});
-  const page=await browser.newPage({viewport:{width:WIDTH,height:HEIGHT},deviceScaleFactor:opts.command==='pdf'?4:opts.scale});
+  const page=await browser.newPage({viewport:{width:WIDTH,height:HEIGHT},deviceScaleFactor:opts.command==='pdf'?4:opts.command==='pptx'?2:opts.scale});
   const state={browser,page,errors:[],failedRequests:[],files:new Set([opts.input]),remote:false};
   page.on('pageerror',e=>state.errors.push(e.message));
   page.on('request',r=>{
@@ -284,6 +289,7 @@ async function main(){
     let result={passed:true,pages:audit.pages,layoutWarnings:audit.report.reduce((n,p)=>n+p.layoutWarnings.length,0),report:path.join(opts.out,'check-report.json')};
     if(opts.command==='render')result=await renderDeck(state,opts,audit);
     if(opts.command==='pdf')result=await exportPdf(state,opts);
+    if(opts.command==='pptx')result=await exportPptx(state,opts,{show,version:VERSION});
     console.log(JSON.stringify(result,null,2));
   }finally{await state.browser.close();}
 }

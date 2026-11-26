@@ -24,11 +24,13 @@ node scripts/deck.mjs check --input path/to/deck.html --out path/to/output
 node scripts/deck.mjs render --input path/to/deck.html --out path/to/output
 node scripts/deck.mjs render --input path/to/deck.html --out path/to/output --pages 1,3 --scale 2
 node scripts/deck.mjs pdf --input path/to/deck.html --out path/to/output
+node scripts/deck.mjs pptx --input path/to/deck.html --out path/to/output
 ```
 
 - `check`：检查页面与资源，并生成报告。溢出等自动检测结果需要结合画面判断。
 - `render`：渲染单页并生成总览。默认单页为 1920×1080；`--scale 2` 为 3840×2160。局部更新使用 `--pages`，全套最终总览需要完整页面缓存。
 - `pdf`：导出 16:9 PDF，检查页数与页面尺寸；4K 画布对应 3840×2160 的 96 dpi 渲染尺寸。PDF 中原生文字与图形不受像素尺寸限制。
+- `pptx`：导出原生可编辑 PPTX（`deck.pptx` + `pptx-report.json`）。文本与简单形状保持可编辑，复杂视觉按高清图片降级，详见下节。
 
 总览清晰度独立于单页导出；一张容纳很多页面的总览本来就应超过 4K。需要阅读小字时提高每个缩略页面的宽度，而非把已经模糊的总览再次放大。
 
@@ -39,6 +41,16 @@ node scripts/deck.mjs pdf --input path/to/deck.html --out path/to/output
 渐变文字可能在 PDF 中出现裁剪边缘细线。确认问题后，可将该处按高于最终目标的分辨率局部渲染，其他部分继续使用原生文字 / 矢量。局部图像清晰不代表源照片增加了真实细节。
 
 最终 PDF 必须再渲染检查。HTML 截图正常并不能证明打印导出也正常。运行环境与字体变化后，至少复核命题页、复杂信息页和包含特殊效果的页面。
+
+## PPTX 导出的可编辑边界
+
+`pptx` 命令把每页拆解为三类对象，写入标准 16:9 宽屏（13.333×7.5 英寸，页面尺寸 12192000×6858000 EMU），位置与字号按 1 逻辑像素 = 0.5 磅换算：
+
+- **原生文本框**：标题、正文、数据、脚注等全部原生，可在 PowerPoint / WPS 中直接编辑。文本框按浏览器中的真实文本包围盒定位；弹性容器内的居中、底部对齐会被转换为对应的对齐属性；`inline-block` 编号（如流程序号）拆成独立文本框以保留间距。
+- **原生形状**：纯色背景、圆角卡片、统一边框转换为矩形 / 圆角矩形 / 椭圆；单侧边框线用细矩形表达。
+- **高清图片**：内嵌 SVG（含其中的文字）、CSS 伪元素装饰（如 12 人符号、流程箭头）、`<img>` 图片按原位置插入；渐变文字以强调色纯色近似并记录在报告中。
+
+限制：盒阴影、渐变背景等 CSS 效果不逐项还原；SVG 内文字随插画栅格化，不可编辑；仅支持本地或内嵌图片，远程资源会记录为警告；目标机器缺少苹方等字体时断行可能变化。交付前必须实际打开文件逐页复核，并查看 `pptx-report.json` 中的降级项说明。
 
 ## 查看最终 PDF 的真实渲染
 

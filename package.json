@@ -1,8 +1,8 @@
 {
   "name": "yu-apple",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "宇苹果：廷宇的演示稿方法与可移植预览、质检、PDF 导出工具",
+  "description": "宇苹果：廷宇的演示稿方法与可移植预览、质检、PDF 与可编辑 PPTX 导出工具",
   "license": "MIT",
   "author": "廷宇",
   "type": "module",
@@ -12,11 +12,13 @@
   "scripts": {
     "check": "node scripts/deck.mjs check",
     "render": "node scripts/deck.mjs render",
-    "pdf": "node scripts/deck.mjs pdf"
+    "pdf": "node scripts/deck.mjs pdf",
+    "pptx": "node scripts/deck.mjs pptx"
   },
   "dependencies": {
+    "pdf-lib": "1.17.1",
     "playwright": "1.62.1",
-    "sharp": "0.35.5",
-    "pdf-lib": "1.17.1"
+    "pptxgenjs": "4.0.1",
+    "sharp": "0.35.5"
   }
 }
