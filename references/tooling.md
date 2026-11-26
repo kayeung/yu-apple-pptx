@@ -24,13 +24,15 @@ node scripts/deck.mjs check --input path/to/deck.html --out path/to/output
 node scripts/deck.mjs render --input path/to/deck.html --out path/to/output
 node scripts/deck.mjs render --input path/to/deck.html --out path/to/output --pages 1,3 --scale 2
 node scripts/deck.mjs pdf --input path/to/deck.html --out path/to/output
-node scripts/deck.mjs pptx --input path/to/deck.html --out path/to/output
+node scripts/deck.mjs pptx --input path/to/deck.html --out path/to/output [--font-map "PingFang SC=Noto Sans SC"]
+node scripts/verify-pptx.mjs --input path/to/deck.html --pptx path/to/output/deck.pptx
 ```
 
 - `check`：检查页面与资源，并生成报告。溢出等自动检测结果需要结合画面判断。
 - `render`：渲染单页并生成总览。默认单页为 1920×1080；`--scale 2` 为 3840×2160。局部更新使用 `--pages`，全套最终总览需要完整页面缓存。
 - `pdf`：导出 16:9 PDF，检查页数与页面尺寸；4K 画布对应 3840×2160 的 96 dpi 渲染尺寸。PDF 中原生文字与图形不受像素尺寸限制。
-- `pptx`：导出原生可编辑 PPTX（`deck.pptx` + `pptx-report.json`）。文本与简单形状保持可编辑，复杂视觉按高清图片降级，详见下节。
+- `pptx`：导出原生可编辑 PPTX（`deck.pptx` + `pptx-report.json`）。文本、形状、可表达的 SVG 与渐变保持原生，少数复杂视觉回退为高清图片，详见下节。`--font-map` 仅对 `pptx` 有效。
+- `verify-pptx.mjs`：逐页比对 HTML 可见文本与 PPTX 文本、校验页数与 16:9 尺寸、统计文本框 / 图片 / 自定义几何；任何文本缺失都以非零状态退出。
 
 总览清晰度独立于单页导出；一张容纳很多页面的总览本来就应超过 4K。需要阅读小字时提高每个缩略页面的宽度，而非把已经模糊的总览再次放大。
 
@@ -44,13 +46,25 @@ node scripts/deck.mjs pptx --input path/to/deck.html --out path/to/output
 
 ## PPTX 导出的可编辑边界
 
-`pptx` 命令把每页拆解为三类对象，写入标准 16:9 宽屏（13.333×7.5 英寸，页面尺寸 12192000×6858000 EMU），位置与字号按 1 逻辑像素 = 0.5 磅换算：
+`pptx` 命令把每页拆解为文本框、形状与图片，写入标准 16:9 宽屏（13.333×7.5 英寸，页面尺寸 12192000×6858000 EMU），位置与字号按 1 逻辑像素 = 0.5 磅换算：
 
-- **原生文本框**：标题、正文、数据、脚注等全部原生，可在 PowerPoint / WPS 中直接编辑。文本框按浏览器中的真实文本包围盒定位；弹性容器内的居中、底部对齐会被转换为对应的对齐属性；`inline-block` 编号（如流程序号）拆成独立文本框以保留间距。
-- **原生形状**：纯色背景、圆角卡片、统一边框转换为矩形 / 圆角矩形 / 椭圆；单侧边框线用细矩形表达。
-- **高清图片**：内嵌 SVG（含其中的文字）、CSS 伪元素装饰（如 12 人符号、流程箭头）、`<img>` 图片按原位置插入；渐变文字以强调色纯色近似并记录在报告中。
+- **原生文本框**：标题、正文、数据、脚注以及 SVG 内的文字全部原生。按浏览器中的视觉行固化：行间写入显式换行、文本框不自动换行、行距取实测值，放映机不会重新断行。同一行内不同字号按行中心点归并；`inline-block` 编号和带水平外边距的行内短语拆成独立文本框以保留间距。
+- **原生形状**：纯色背景、圆角卡片、统一边框转换为矩形 / 圆角矩形 / 椭圆；单侧边框线用细矩形表达；盒阴影映射为原生外阴影。
+- **原生 SVG 几何**：不含圆弧（`A`）、`transform`、`clipPath` / `mask` / `filter`、`use` / `image`、径向渐变的 SVG，其路径与基本图形按 viewBox 缩放后转为自定义几何（`custGeom`），填充、描边、透明度、渐变填充与渐变描边保持原生；任一条件不满足时整个 SVG 回退为高清图片。
+- **原生伪元素**：`::before` / `::after` 为绝对定位、尺寸确定、纯色或边框、仅旋转 / 平移时转原生形状（如人形符号、流程箭头）；其余回退为元素截图。
+- **原生渐变**：文字渐变、背景线性渐变、SVG 线性渐变在导出后写入 `gradFill`，并校验写入数量；径向渐变取中间色。
+- **字体**：采用本机浏览器实际渲染的字体（而不是字体栈首项），`pptx-report.json` 的 `fonts` 列出可用性；放映机缺少该字体时用 `--font-map "PingFang SC=Noto Sans SC,Helvetica Neue=Arial"` 映射。
 
-限制：盒阴影、渐变背景等 CSS 效果不逐项还原；SVG 内文字随插画栅格化，不可编辑；仅支持本地或内嵌图片，远程资源会记录为警告；目标机器缺少苹方等字体时断行可能变化。交付前必须实际打开文件逐页复核，并查看 `pptx-report.json` 中的降级项说明。
+仍存在的限制：字重只有常规 / 粗体两档；多层阴影与内阴影忽略；仅支持本地或内嵌图片；复杂布局非逐像素还原。交付前执行下一节的验收流程。
+
+## PPTX 验收流水线
+
+每次修改转换器或交付前，依次执行：
+
+1. `node scripts/verify-pptx.mjs --input deck.html --pptx out/pptx/deck.pptx`：文本完整性 0 缺失、页数与尺寸正确，并查看文本框 / 图片 / 自定义几何数量（图片数即回退数量）。
+2. `powershell -ExecutionPolicy Bypass -File scripts/render-office.ps1 -Pptx out/pptx/deck.pptx -OutDir out/office`：用 WPS（`Kwpp.Application`）或 PowerPoint（`-ProgId PowerPoint.Application`）真实打开并导出逐页 PNG。文件能在办公软件中正常打开本身就是一项验收。
+3. `node scripts/deck.mjs render --input deck.html --out out/ref` 得到 HTML 基准页，再运行 `node scripts/visual-diff.mjs --reference out/ref/pages --compare out/office --out out/diff`：输出每页 MAE 与差异像素占比，`out/diff` 中红色越亮表示偏差越大。字体不一致会带来 3–5 的 MAE 基线，应重点关注非文字区域的差异与前后版本的变化，而不是绝对数值。
+4. 逐页目检 `out/office`：渐变、阴影、图标、流程线、换行与间距。自动检查不能替代目检。
 
 ## 查看最终 PDF 的真实渲染
 

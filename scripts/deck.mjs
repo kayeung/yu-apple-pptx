@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {exportPptx} from './pptx.mjs';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const WIDTH = 1920, HEIGHT = 1080;
 const require = createRequire(import.meta.url); // Standard local resolution; NODE_PATH works for managed runtimes.
 const help = `宇苹果 ${VERSION}
@@ -16,7 +16,7 @@ Usage:
   node scripts/deck.mjs check  --input deck.html --out output
   node scripts/deck.mjs render --input deck.html --out output [--pages 1,3] [--scale 2] [--tile-width 960] [--columns 4]
   node scripts/deck.mjs pdf    --input deck.html --out output [--no-gradient-fix]
-  node scripts/deck.mjs pptx   --input deck.html --out output
+  node scripts/deck.mjs pptx   --input deck.html --out output [--font-map "PingFang SC=Microsoft YaHei"]
 
 check   All pages: geometry, text clipping, image loading, browser errors. Writes check-report.json.
         Visible overflow stays a layout warning; clipped text or canvas escapes fail.
@@ -28,7 +28,9 @@ pdf     deck.pdf: 16:9, 2880×1620 pt (3840×2160 when rendered at 96 dpi).
         to avoid Chromium clipping-edge artifacts. Original image detail is not invented.
 pptx    deck.pptx: 16:9 widescreen (13.333×7.5 in). Text boxes and simple shapes stay native
         and editable in PowerPoint/WPS. SVG art and complex CSS decorations become high-resolution
-        images; gradient text is approximated with a solid accent color. Writes pptx-report.json.
+        images; gradient text/backgrounds/strokes become native gradFill. Writes pptx-report.json.
+        Fonts follow the browser's actual rendering; --font-map remaps faces for another machine.
+        Text lines are fixed (wrap=false). Simple SVG/pseudo-element geometry becomes native shapes.
 
 Install dependencies once: npm install && npx playwright install chromium
 The tool opens only the requested local HTML. It does not upload or publish anything.
@@ -39,7 +41,7 @@ function argsOf(argv) {
   const command = argv[0];
   if (!['check','render','pdf','pptx'].includes(command)) throw new Error(`Unknown command: ${command}`);
   const opts = {command, scale:1, tileWidth:960, columns:4, gradientFix:true};
-  const names = {'--input':'input','--out':'out','--pages':'pages','--scale':'scale','--tile-width':'tileWidth','--columns':'columns'};
+  const names = {'--input':'input','--out':'out','--pages':'pages','--scale':'scale','--tile-width':'tileWidth','--columns':'columns','--font-map':'fontMap'};
   for (let i=1; i<argv.length; i++) {
     const arg = argv[i];
     if (arg === '--no-gradient-fix') {opts.gradientFix=false; continue;}
@@ -60,6 +62,7 @@ function argsOf(argv) {
     if (opts.pages.some(x=>!Number.isInteger(x)||x<1)) throw new Error('--pages must contain positive 1-based positions, such as 1,3');
     if(command!=='render')throw new Error('--pages only applies to render; check/pdf always include the complete deck');
   }
+  if(opts.fontMap&&command!=='pptx')throw new Error('--font-map only applies to pptx');
   return opts;
 }
 function writeJson(file, data) {
